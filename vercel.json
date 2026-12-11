@@ -1,0 +1,19 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/forex",
+      "destination": "/data/forex_data.json"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/data/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60"
+        }
+      ]
+    }
+  ]
+}

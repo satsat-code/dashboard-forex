@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FXPulse — Major Forex Currency Pairs Terminal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='8' fill='%2310B981'/%3E%3Cpath d='M6 18.5L11 13.5L15 16L22 8.5' stroke='%2306121C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <rect width="28" height="28" rx="8" fill="url(#fxGrad)" />
+            <path d="M6 18.5L11 13.5L15 16L22 8.5" stroke="#06121C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18.5 8.5H22V12" stroke="#06121C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="fxGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38BDF8"/>
+                <stop offset="1" stop-color="#10B981"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>FXPulse</h1>
+            <span class="live-badge" id="feedStatusBadge">
+              <span class="pulse-dot"></span>
+              <span id="feedStatusText">Initializing...</span>
+            </span>
+          </div>
+          <p class="brand-subtitle">All Major Forex Currency Pairs • Single-Page Multi-Timeframe Terminal</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="session-strip" id="sessionStrip" title="Active Global FX Trading Sessions (UTC)"></div>
+        <div class="sync-controls">
+          <span class="last-updated" id="lastUpdatedLabel">Updated: —</span>
+          <button class="btn-refresh" id="refreshBtn" type="button" title="Fetch latest market quotes">
+            <svg class="refresh-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3h-3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Data Warnings Banner (hidden unless a feed warning occurs) -->
+    <section class="warning-banner hidden" id="warningBanner" role="status">
+      <div class="warning-icon">!</div>
+      <div class="warning-content">
+        <strong>Data Feed Notice:</strong>
+        <span id="warningText"></span>
+      </div>
+      <button class="warning-close" id="warningCloseBtn" type="button" aria-label="Dismiss notice">&times;</button>
+    </section>
+
+    <!-- Global Controls -->
+    <section class="toolbar" aria-label="Dashboard controls">
+      <div class="toolbar-group">
+        <span class="toolbar-label">Global Timeframe</span>
+        <div class="segmented" id="globalTfControls" role="group" aria-label="Global timeframe">
+          <button type="button" class="seg-btn active" data-tf="1D">1D <span class="tf-sub">Daily</span></button>
+          <button type="button" class="seg-btn" data-tf="1W">1W <span class="tf-sub">Weekly</span></button>
+          <button type="button" class="seg-btn" data-tf="1M">1M <span class="tf-sub">1 Month</span></button>
+          <button type="button" class="seg-btn" data-tf="6M">6M <span class="tf-sub">6 Month</span></button>
+          <button type="button" class="seg-btn" data-tf="1Y">1Y <span class="tf-sub">1 Year</span></button>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <span class="toolbar-label">Chart Style</span>
+        <div class="segmented" id="globalModeControls" role="group" aria-label="Global chart style">
+          <button type="button" class="seg-btn active" data-mode="candlestick">Candles</button>
+          <button type="button" class="seg-btn" data-mode="area">Area Line</button>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <span class="toolbar-label">Pair Group</span>
+        <div class="segmented" id="categoryControls" role="group" aria-label="Pair category filter">
+          <button type="button" class="seg-btn active" data-cat="all">All (10)</button>
+          <button type="button" class="seg-btn" data-cat="major">USD Majors (7)</button>
+          <button type="button" class="seg-btn" data-cat="cross">Major Crosses (3)</button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="5.5"/>
+          <path d="M13 13l4 4" stroke-linecap="round"/>
+        </svg>
+        <input type="search" id="pairSearchInput" placeholder="Filter pair (EUR, JPY, Cable...)" autocomplete="off" />
+      </div>
+    </section>
+
+    <!-- Market Pulse Overview Strip -->
+    <section class="pulse-ribbon" id="pulseRibbon" aria-label="Market summary">
+      <div class="pulse-card">
+        <span class="pulse-label">Strongest (<span class="active-tf-label">1D</span>)</span>
+        <div class="pulse-value-row" id="pulseStrongest">—</div>
+      </div>
+      <div class="pulse-card">
+        <span class="pulse-label">Weakest (<span class="active-tf-label">1D</span>)</span>
+        <div class="pulse-value-row" id="pulseWeakest">—</div>
+      </div>
+      <div class="pulse-card">
+        <span class="pulse-label">USD Basket Bias (<span class="active-tf-label">1D</span>)</span>
+        <div class="pulse-value-row" id="pulseUsdBias">—</div>
+      </div>
+      <div class="pulse-card">
+        <span class="pulse-label">Data Source &amp; Coverage</span>
+        <div class="pulse-value-row" id="pulseCoverage">—</div>
+      </div>
+    </section>
+
+    <!-- Charts Grid -->
+    <section id="majorsSection" class="pairs-section">
+      <div class="section-header">
+        <div>
+          <h2>G10 Major Currency Pairs</h2>
+          <p>The seven most actively traded USD currency pairs in global forex markets</p>
+        </div>
+        <span class="section-count" id="majorsCount">7 pairs</span>
+      </div>
+      <div class="charts-grid" id="majorsGrid"></div>
+    </section>
+
+    <section id="crossesSection" class="pairs-section">
+      <div class="section-header">
+        <div>
+          <h2>Major Cross Currency Pairs</h2>
+          <p>High-liquidity non-USD cross pairs commonly traded alongside the G10 majors</p>
+        </div>
+        <span class="section-count" id="crossesCount">3 pairs</span>
+      </div>
+      <div class="charts-grid" id="crossesGrid"></div>
+    </section>
+
+    <div class="empty-state hidden" id="emptyState">
+      No currency pairs match your current filter. <button type="button" id="resetFilterBtn">Reset filters</button>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>FXPulse</strong> • Quotes are indicative market data from
+        <span id="footerSource">Yahoo Finance (5m / 1h / 1d OHLC)</span> with Frankfurter ECB fallback.
+        Not financial advice.
+      </p>
+      <p class="footer-note">Hover any chart for exact OHLC values • Click ⤢ to inspect full-size</p>
+    </div>
+  </footer>
+
+  <!-- Full-size Inspect Modal -->
+  <div class="modal-backdrop hidden" id="chartModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div id="modalFlags" class="flag-pair"></div>
+          <div>
+            <h3 id="modalTitle">EUR/USD</h3>
+            <p id="modalSubtitle" class="modal-subtitle">Euro / US Dollar</p>
+          </div>
+        </div>
+        <div class="modal-price-wrap">
+          <span id="modalPrice" class="spot-price">—</span>
+          <span id="modalChange" class="change-pill">—</span>
+        </div>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close expanded chart">&times;</button>
+      </div>
+
+      <div class="modal-controls">
+        <div class="tf-tabs" id="modalTfTabs">
+          <button type="button" class="tf-btn" data-tf="1D">1D</button>
+          <button type="button" class="tf-btn" data-tf="1W">1W</button>
+          <button type="button" class="tf-btn" data-tf="1M">1M</button>
+          <button type="button" class="tf-btn" data-tf="6M">6M</button>
+          <button type="button" class="tf-btn" data-tf="1Y">1Y</button>
+        </div>
+        <div class="mode-tabs" id="modalModeTabs">
+          <button type="button" class="mode-btn" data-mode="candlestick">Candles</button>
+          <button type="button" class="mode-btn" data-mode="area">Area</button>
+        </div>
+        <div class="ohlc-readout" id="modalOhlcReadout">O — &nbsp; H — &nbsp; L — &nbsp; C —</div>
+      </div>
+
+      <div class="modal-chart-wrap" id="modalChartContainer"></div>
+
+      <div class="modal-footer" id="modalFooterStats"></div>
+    </div>
+  </div>
+
+  <script src="vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="data/forex_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
