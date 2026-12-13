@@ -1,35 +1,40 @@
 (() => {
   "use strict";
 
-  const TIMEFRAMES = ["1D", "1W", "1M", "6M", "1Y"];
+  const TIMEFRAMES = ["1D", "1W", "1M", "6M", "1Y", "2Y"];
   const TF_INTERVAL_LABELS = {
     "1D": "5m intraday",
     "1W": "1h intraday",
     "1M": "Daily bars",
     "6M": "Daily bars",
     "1Y": "Daily bars",
+    "2Y": "Daily bars",
   };
 
-  // Crisp inline SVG circular currency flags (avoids Windows emoji rendering issues)
+  // Crisp inline SVG circular currency / safe-haven badges
   const CURRENCY_FLAGS = {
     EUR: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#003399"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#FFCC00" stroke-width="1.6" stroke-dasharray="1.3 2.1"/></svg>`,
     USD: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#B22234"/><path d="M0 3.5h24M0 7.5h24M0 11.5h24M0 15.5h24M0 19.5h24" stroke="#fff" stroke-width="1.8"/><rect width="12" height="12" fill="#3C3B6E"/><circle cx="4" cy="4" r="0.8" fill="#fff"/><circle cx="8" cy="4" r="0.8" fill="#fff"/><circle cx="6" cy="6.5" r="0.8" fill="#fff"/><circle cx="4" cy="9" r="0.8" fill="#fff"/><circle cx="8" cy="9" r="0.8" fill="#fff"/></svg>`,
     JPY: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#FFFFFF"/><circle cx="12" cy="12" r="5.5" fill="#BC002D"/></svg>`,
     GBP: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#012169"/><path d="M0 0L24 24M24 0L0 24" stroke="#fff" stroke-width="4"/><path d="M0 0L24 24M24 0L0 24" stroke="#C8102E" stroke-width="2"/><path d="M12 0v24M0 12h24" stroke="#fff" stroke-width="6"/><path d="M12 0v24M0 12h24" stroke="#C8102E" stroke-width="3.6"/></svg>`,
     CHF: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#D52B1E"/><rect x="10" y="5" width="4" height="14" fill="#fff"/><rect x="5" y="10" width="14" height="4" fill="#fff"/></svg>`,
-    AUD: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#00008B"/><rect width="12" height="11" fill="#012169"/><path d="M0 0l12 11M12 0L0 11" stroke="#fff" stroke-width="2"/><path d="M6 0v11M0 5.5h12" stroke="#fff" stroke-width="3"/><path d="M6 0v11M0 5.5h12" stroke="#C8102E" stroke-width="1.6"/><circle cx="17.5" cy="7" r="1.2" fill="#fff"/><circle cx="19" cy="13" r="1.1" fill="#fff"/><circle cx="15" cy="17" r="1.4" fill="#fff"/><circle cx="6.5" cy="17.5" r="1.6" fill="#fff"/></svg>`,
+    AUD: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#00008B"/><rect x="12" height="11" fill="#012169"/><path d="M0 0l12 11M12 0L0 11" stroke="#fff" stroke-width="2"/><path d="M6 0v11M0 5.5h12" stroke="#fff" stroke-width="3"/><path d="M6 0v11M0 5.5h12" stroke="#C8102E" stroke-width="1.6"/><circle cx="17.5" cy="7" r="1.2" fill="#fff"/><circle cx="19" cy="13" r="1.1" fill="#fff"/><circle cx="15" cy="17" r="1.4" fill="#fff"/><circle cx="6.5" cy="17.5" r="1.6" fill="#fff"/></svg>`,
     CAD: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#FFFFFF"/><rect x="0" width="6" height="24" fill="#FF0000"/><rect x="18" width="6" height="24" fill="#FF0000"/><path d="M12 6l1.4 3.2 2.8-.8-1.2 2.6 2 1.2-3 .8.4 2.2h-1.8v2.8h-1.2v-2.8H9.6l.4-2.2-3-.8 2-1.2-1.2-2.6 2.8.8z" fill="#FF0000"/></svg>`,
     NZD: `<svg viewBox="0 0 24 24"><rect width="24" height="24" fill="#00247D"/><path d="M0 0l11 10M11 0L0 10" stroke="#fff" stroke-width="1.8"/><path d="M5.5 0v10M0 5h11" stroke="#fff" stroke-width="2.8"/><path d="M5.5 0v10M0 5h11" stroke="#CC142B" stroke-width="1.4"/><circle cx="17" cy="7" r="1.3" fill="#CC142B" stroke="#fff" stroke-width="0.6"/><circle cx="19.5" cy="12" r="1.2" fill="#CC142B" stroke="#fff" stroke-width="0.6"/><circle cx="16.5" cy="17.5" r="1.4" fill="#CC142B" stroke="#fff" stroke-width="0.6"/></svg>`,
+    XAU: `<svg viewBox="0 0 24 24"><defs><linearGradient id="auG" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#EAB308"/><stop offset="100%" stop-color="#A16207"/></linearGradient></defs><rect width="24" height="24" fill="url(#auG)"/><text x="12" y="15.5" text-anchor="middle" font-family="Inter,sans-serif" font-size="9.5" font-weight="800" fill="#422006">Au</text></svg>`,
   };
 
   const state = {
     payload: null,
+    activeView: window.location.hash === "#correlation" ? "correlation" : "charts",
     globalTf: "1D",
     globalMode: "candlestick",
     category: "all",
     search: "",
     cardSettings: new Map(), // id -> { tf, mode }
     cardCharts: new Map(),   // id -> { chart, series, resizeObserver, els }
+    corrWindowDays: 730,
+    corrSelectedCell: null,  // { rowId, colId }
     modalPairId: null,
     modalChart: null,
     modalSeries: null,
@@ -43,6 +48,11 @@
     lastUpdatedLabel: document.getElementById("lastUpdatedLabel"),
     refreshBtn: document.getElementById("refreshBtn"),
     sessionStrip: document.getElementById("sessionStrip"),
+    submenuTabs: document.getElementById("submenuTabs"),
+    submenuPairsPill: document.getElementById("submenuPairsPill"),
+    submenuDatasetRange: document.getElementById("submenuDatasetRange"),
+    chartsView: document.getElementById("chartsView"),
+    correlationView: document.getElementById("correlationView"),
     warningBanner: document.getElementById("warningBanner"),
     warningText: document.getElementById("warningText"),
     warningCloseBtn: document.getElementById("warningCloseBtn"),
@@ -56,12 +66,23 @@
     pulseCoverage: document.getElementById("pulseCoverage"),
     majorsSection: document.getElementById("majorsSection"),
     crossesSection: document.getElementById("crossesSection"),
+    havenSection: document.getElementById("havenSection"),
     majorsGrid: document.getElementById("majorsGrid"),
     crossesGrid: document.getElementById("crossesGrid"),
+    havenGrid: document.getElementById("havenGrid"),
     majorsCount: document.getElementById("majorsCount"),
     crossesCount: document.getElementById("crossesCount"),
+    havenCount: document.getElementById("havenCount"),
     emptyState: document.getElementById("emptyState"),
     resetFilterBtn: document.getElementById("resetFilterBtn"),
+    corrWindowControls: document.getElementById("corrWindowControls"),
+    corrGoldHedge: document.getElementById("corrGoldHedge"),
+    corrStrongestNeg: document.getElementById("corrStrongestNeg"),
+    corrStrongestPos: document.getElementById("corrStrongestPos"),
+    corrInspector: document.getElementById("corrInspector"),
+    corrSampleMeta: document.getElementById("corrSampleMeta"),
+    corrMatrixTable: document.getElementById("corrMatrixTable"),
+    goldHedgeList: document.getElementById("goldHedgeList"),
     footerSource: document.getElementById("footerSource"),
     chartModal: document.getElementById("chartModal"),
     modalFlags: document.getElementById("modalFlags"),
@@ -89,7 +110,15 @@
     return `${sign}${num.toFixed(decimals)}`;
   }
 
-  function formatTimeLabel(t, isIntraday) {
+  function formatRangeValue(pair, stats) {
+    if (stats.high === null || stats.low === null) return "—";
+    if (pair.base === "XAU") {
+      return `$${(stats.high - stats.low).toFixed(2)}`;
+    }
+    return stats.pipsRange !== null ? `${stats.pipsRange.toFixed(1)}p` : "—";
+  }
+
+  function formatTimeLabel(t) {
     if (typeof t === "string") return t;
     const d = new Date(Number(t) * 1000);
     return d.toLocaleString(undefined, {
@@ -111,7 +140,7 @@
   function updateMarketSessions() {
     const now = new Date();
     const utcHour = now.getUTCHours() + now.getUTCMinutes() / 60;
-    const day = now.getUTCDay(); // 0=Sun, 6=Sat
+    const day = now.getUTCDay();
     const isWeekendClosed = day === 6 || (day === 0 && utcHour < 22) || (day === 5 && utcHour >= 22);
 
     const sessions = [
@@ -148,7 +177,6 @@
 
     const first = bars[0];
     const last = bars[bars.length - 1];
-    // For 1D, compare latest close against first bar open (or previousClose when available & closer)
     const startVal = first.open;
     const endVal = pair.price !== null && pair.price !== undefined ? pair.price : last.close;
     let high = -Infinity;
@@ -168,6 +196,7 @@
 
   function createChartInstance(container, pair, tf, mode, onCrosshair) {
     const isIntraday = tf === "1D" || tf === "1W";
+    const isGold = pair.base === "XAU";
     const chart = LightweightCharts.createChart(container, {
       layout: {
         background: { type: "solid", color: "transparent" },
@@ -181,8 +210,8 @@
       },
       crosshair: {
         mode: LightweightCharts.CrosshairMode.Normal,
-        vertLine: { color: "rgba(56, 189, 248, 0.45)", labelBackgroundColor: "#0f172a" },
-        horzLine: { color: "rgba(56, 189, 248, 0.45)", labelBackgroundColor: "#0f172a" },
+        vertLine: { color: isGold ? "rgba(234, 179, 8, 0.5)" : "rgba(56, 189, 248, 0.45)", labelBackgroundColor: "#0f172a" },
+        horzLine: { color: isGold ? "rgba(234, 179, 8, 0.5)" : "rgba(56, 189, 248, 0.45)", labelBackgroundColor: "#0f172a" },
       },
       rightPriceScale: {
         borderColor: "rgba(148, 163, 184, 0.16)",
@@ -218,11 +247,19 @@
       });
       series.setData(stats.bars);
     } else {
-      const lineColor = isUp ? "#10b981" : "#ef4444";
+      const lineColor = isGold ? "#eab308" : isUp ? "#10b981" : "#ef4444";
       series = chart.addAreaSeries({
         lineColor,
-        topColor: isUp ? "rgba(16, 185, 129, 0.34)" : "rgba(239, 68, 68, 0.34)",
-        bottomColor: isUp ? "rgba(16, 185, 129, 0.01)" : "rgba(239, 68, 68, 0.01)",
+        topColor: isGold
+          ? "rgba(234, 179, 8, 0.34)"
+          : isUp
+            ? "rgba(16, 185, 129, 0.34)"
+            : "rgba(239, 68, 68, 0.34)",
+        bottomColor: isGold
+          ? "rgba(234, 179, 8, 0.01)"
+          : isUp
+            ? "rgba(16, 185, 129, 0.01)"
+            : "rgba(239, 68, 68, 0.01)",
         lineWidth: 2,
         priceFormat,
       });
@@ -234,18 +271,18 @@
     if (onCrosshair && stats.bars.length) {
       const barMap = new Map(stats.bars.map((b) => [String(b.time), b]));
       const latestBar = stats.bars[stats.bars.length - 1];
-      onCrosshair(latestBar, isIntraday);
+      onCrosshair(latestBar);
 
       chart.subscribeCrosshairMove((param) => {
         if (!param || !param.time) {
-          onCrosshair(latestBar, isIntraday);
+          onCrosshair(latestBar);
           return;
         }
         const key = typeof param.time === "object"
           ? `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(param.time.day).padStart(2, "0")}`
           : String(param.time);
         const bar = barMap.get(key) || latestBar;
-        onCrosshair(bar, isIntraday);
+        onCrosshair(bar);
       });
     }
 
@@ -262,7 +299,7 @@
     return { chart, series, resizeObserver };
   }
 
-  function updateOhlcReadout(el, bar, decimals, isIntraday) {
+  function updateOhlcReadout(el, bar, decimals) {
     if (!bar) {
       el.innerHTML = `<span class="ohlc-values">No bar data</span>`;
       return;
@@ -275,7 +312,7 @@
         <span><b>L</b> ${formatPrice(bar.low, decimals)}</span>
         <span class="${dirClass}"><b>C</b> ${formatPrice(bar.close, decimals)}</span>
       </span>
-      <span>${formatTimeLabel(bar.time, isIntraday)}</span>
+      <span>${formatTimeLabel(bar.time)}</span>
     `;
   }
 
@@ -305,7 +342,7 @@
     const arrow = diff > 0 ? "▲" : diff < 0 ? "▼" : "•";
 
     const card = document.createElement("article");
-    card.className = "pair-card";
+    card.className = `pair-card ${pair.category === "haven" ? "haven-card" : ""}`;
     card.dataset.pairId = pair.id;
 
     card.innerHTML = `
@@ -355,7 +392,7 @@
         <div class="card-footer-stats" data-role="footerStats">
           <span>H: ${formatPrice(stats.high, pair.decimals)}</span>
           <span>L: ${formatPrice(stats.low, pair.decimals)}</span>
-          <span>Rng: ${stats.pipsRange !== null ? `${stats.pipsRange.toFixed(1)}p` : "—"}</span>
+          <span>Rng: ${formatRangeValue(pair, stats)}</span>
         </div>
       </div>
     `;
@@ -397,18 +434,18 @@
       els.footerStats.innerHTML = `
         <span>H: ${formatPrice(st.high, pair.decimals)}</span>
         <span>L: ${formatPrice(st.low, pair.decimals)}</span>
-        <span>Rng: ${st.pipsRange !== null ? `${st.pipsRange.toFixed(1)}p` : "—"}</span>
+        <span>Rng: ${formatRangeValue(pair, st)}</span>
       `;
 
       els.chartHost.innerHTML = "";
       if (!st.bars.length) {
         els.chartHost.innerHTML = `<div class="chart-empty">No ${cur.tf} data available for ${pair.symbol}.</div>`;
-        updateOhlcReadout(els.ohlc, null, pair.decimals, false);
+        updateOhlcReadout(els.ohlc, null, pair.decimals);
         return;
       }
 
-      const instance = createChartInstance(els.chartHost, pair, cur.tf, cur.mode, (bar, isIntraday) => {
-        updateOhlcReadout(els.ohlc, bar, pair.decimals, isIntraday);
+      const instance = createChartInstance(els.chartHost, pair, cur.tf, cur.mode, (bar) => {
+        updateOhlcReadout(els.ohlc, bar, pair.decimals);
       });
       state.cardCharts.set(pair.id, { ...instance, els });
     };
@@ -451,7 +488,6 @@
       if (st.pct === null) continue;
       scored.push({ pair: p, pct: st.pct });
       if (p.category === "major") {
-        // USD strength: positive when USD is base & pair rises, or USD is quote & pair falls
         const usdMove = p.base === "USD" ? st.pct : -st.pct;
         if (usdMove >= 0) usdUp++;
         else usdDown++;
@@ -488,10 +524,10 @@
     }
 
     const activeCount = pairs.filter((p) => p.price !== null).length;
-    const warnCount = (state.payload && state.payload.warnings ? state.payload.warnings.length : 0);
+    const warnCount = state.payload && state.payload.warnings ? state.payload.warnings.length : 0;
     dom.pulseCoverage.innerHTML = `
       <span class="${warnCount ? "text-warn" : "text-up"}">${activeCount}/${pairs.length} Pairs Live</span>
-      <span class="mono">${warnCount ? `${warnCount} notice` : "All 5 TFs OK"}</span>
+      <span class="mono">${warnCount ? `${warnCount} notice` : "All 6 TFs OK"}</span>
     `;
   }
 
@@ -499,6 +535,7 @@
     destroyCardCharts();
     dom.majorsGrid.innerHTML = "";
     dom.crossesGrid.innerHTML = "";
+    dom.havenGrid.innerHTML = "";
 
     const pairs = (state.payload && state.payload.pairs) || [];
     const q = state.search.trim().toLowerCase();
@@ -517,13 +554,16 @@
 
     const majors = filtered.filter((p) => p.category === "major");
     const crosses = filtered.filter((p) => p.category === "cross");
+    const havens = filtered.filter((p) => p.category === "haven");
 
     dom.majorsSection.classList.toggle("hidden", majors.length === 0);
     dom.crossesSection.classList.toggle("hidden", crosses.length === 0);
+    dom.havenSection.classList.toggle("hidden", havens.length === 0);
     dom.emptyState.classList.toggle("hidden", filtered.length > 0);
 
     dom.majorsCount.textContent = `${majors.length} pair${majors.length === 1 ? "" : "s"}`;
     dom.crossesCount.textContent = `${crosses.length} pair${crosses.length === 1 ? "" : "s"}`;
+    dom.havenCount.textContent = `${havens.length} pair${havens.length === 1 ? "" : "s"}`;
 
     const mounts = [];
     for (const p of majors) {
@@ -536,14 +576,330 @@
       dom.crossesGrid.appendChild(card);
       mounts.push(mountChart);
     }
+    for (const p of havens) {
+      const { card, mountChart } = buildPairCard(p);
+      dom.havenGrid.appendChild(card);
+      mounts.push(mountChart);
+    }
 
-    // Mount Lightweight Charts after cards are attached to DOM so clientWidth is known
     requestAnimationFrame(() => {
       mounts.forEach((fn) => fn());
     });
 
     updatePulseRibbon();
   }
+
+  // ==================== DAILY CORRELATION ENGINE ====================
+
+  function buildDailyReturnsMap(pair, cutoffDateStr) {
+    const bars = (pair.timeframes && (pair.timeframes["2Y"] || pair.timeframes["1Y"])) || [];
+    const returns = new Map();
+    for (let i = 1; i < bars.length; i++) {
+      const prev = bars[i - 1];
+      const cur = bars[i];
+      if (!prev || !cur || !prev.close || !cur.close) continue;
+      if (typeof cur.time !== "string" || cur.time < cutoffDateStr) continue;
+      returns.set(cur.time, (cur.close - prev.close) / prev.close);
+    }
+    return returns;
+  }
+
+  function computePearson(mapA, mapB) {
+    const xs = [];
+    const ys = [];
+    for (const [dt, valA] of mapA.entries()) {
+      if (mapB.has(dt)) {
+        xs.push(valA);
+        ys.push(mapB.get(dt));
+      }
+    }
+    const n = xs.length;
+    if (n < 5) return { r: null, n };
+
+    let sumX = 0;
+    let sumY = 0;
+    for (let i = 0; i < n; i++) {
+      sumX += xs[i];
+      sumY += ys[i];
+    }
+    const meanX = sumX / n;
+    const meanY = sumY / n;
+
+    let cov = 0;
+    let varX = 0;
+    let varY = 0;
+    for (let i = 0; i < n; i++) {
+      const dx = xs[i] - meanX;
+      const dy = ys[i] - meanY;
+      cov += dx * dy;
+      varX += dx * dx;
+      varY += dy * dy;
+    }
+
+    const denom = Math.sqrt(varX * varY);
+    if (!denom) return { r: 0, n };
+    return { r: Math.max(-1, Math.min(1, cov / denom)), n };
+  }
+
+  function getHeatmapCellStyle(r) {
+    if (r === null || r === undefined) return "background: rgba(15, 23, 42, 0.4); color: #64748b;";
+    const mag = Math.min(1, Math.abs(r));
+    if (r >= 0) {
+      const alpha = (0.08 + mag * 0.62).toFixed(3);
+      const text = mag > 0.48 ? "#ecfdf5" : "#cbd5e1";
+      return `background: rgba(16, 185, 129, ${alpha}); color: ${text};`;
+    }
+    const alpha = (0.08 + mag * 0.62).toFixed(3);
+    const text = mag > 0.48 ? "#fef2f2" : "#cbd5e1";
+    return `background: rgba(239, 68, 68, ${alpha}); color: ${text};`;
+  }
+
+  function classifyCorrelation(r) {
+    if (r === null) return { label: "Insufficient data", badge: "diversifier", desc: "Not enough overlapping daily sessions." };
+    if (r <= -0.6) return { label: "Strong Inverse Hedge", badge: "hedge-strong", desc: "Strong opposite daily moves — high natural hedge efficiency." };
+    if (r <= -0.25) return { label: "Moderate Hedge", badge: "hedge-mod", desc: "Tends to move inversely on daily timeframe — useful partial hedge." };
+    if (r < 0.25) return { label: "Uncorrelated / Diversifier", badge: "diversifier", desc: "Nearly independent daily returns — reduces portfolio concentration." };
+    if (r < 0.6) return { label: "Moderate Co-Mover", badge: "comove", desc: "Moves in the same direction moderately on daily returns." };
+    return { label: "Strong Positive Co-Mover", badge: "comove", desc: "High positive co-movement — holding both concentrates directional exposure." };
+  }
+
+  function renderCorrelationView() {
+    const pairs = (state.payload && state.payload.pairs) || [];
+    if (!pairs.length) return;
+
+    // Determine latest date across all pairs' 2Y series
+    let maxDate = "";
+    let minDate = "9999-99-99";
+    for (const p of pairs) {
+      const bars = (p.timeframes && (p.timeframes["2Y"] || p.timeframes["1Y"])) || [];
+      if (bars.length) {
+        const firstT = String(bars[0].time);
+        const lastT = String(bars[bars.length - 1].time);
+        if (firstT < minDate) minDate = firstT;
+        if (lastT > maxDate) maxDate = lastT;
+      }
+    }
+
+    const endMs = maxDate ? Date.parse(`${maxDate}T00:00:00Z`) : Date.now();
+    const cutoffDateStr = new Date(endMs - state.corrWindowDays * 86400 * 1000).toISOString().slice(0, 10);
+    const effectiveStart = cutoffDateStr > minDate ? cutoffDateStr : minDate;
+
+    const returnsById = new Map();
+    for (const p of pairs) {
+      returnsById.set(p.id, buildDailyReturnsMap(p, cutoffDateStr));
+    }
+
+    const matrix = [];
+    const offDiagonal = [];
+    for (let i = 0; i < pairs.length; i++) {
+      matrix[i] = [];
+      for (let j = 0; j < pairs.length; j++) {
+        if (i === j) {
+          matrix[i][j] = { r: 1, n: returnsById.get(pairs[i].id).size };
+        } else {
+          const res = computePearson(returnsById.get(pairs[i].id), returnsById.get(pairs[j].id));
+          matrix[i][j] = res;
+          if (i < j && res.r !== null) {
+            offDiagonal.push({ a: pairs[i], b: pairs[j], r: res.r, n: res.n });
+          }
+        }
+      }
+    }
+
+    const windowLabel = state.corrWindowDays >= 730 ? "2Y" : state.corrWindowDays >= 365 ? "1Y" : state.corrWindowDays >= 180 ? "6M" : `${state.corrWindowDays}D`;
+    dom.corrSampleMeta.textContent = `Window: ${windowLabel} (${effectiveStart} → ${maxDate})`;
+
+    // Summary insights
+    const goldIdx = pairs.findIndex((p) => p.id === "XAUUSD");
+    const goldRelations = [];
+    if (goldIdx !== -1) {
+      for (let j = 0; j < pairs.length; j++) {
+        if (j === goldIdx) continue;
+        const cell = matrix[goldIdx][j];
+        if (cell.r !== null) {
+          goldRelations.push({ pair: pairs[j], r: cell.r, n: cell.n });
+        }
+      }
+      goldRelations.sort((a, b) => a.r - b.r);
+    }
+
+    if (goldRelations.length) {
+      const topHedge = goldRelations[0];
+      dom.corrGoldHedge.innerHTML = `
+        <span>XAU/USD ↔ ${topHedge.pair.symbol}</span>
+        <span class="mono ${topHedge.r < 0 ? "text-down" : "text-up"}">${topHedge.r >= 0 ? "+" : ""}${topHedge.r.toFixed(2)}</span>
+      `;
+    } else {
+      dom.corrGoldHedge.textContent = "—";
+    }
+
+    const sortedByR = [...offDiagonal].sort((a, b) => a.r - b.r);
+    if (sortedByR.length) {
+      const neg = sortedByR[0];
+      const pos = sortedByR[sortedByR.length - 1];
+      dom.corrStrongestNeg.innerHTML = `
+        <span>${neg.a.symbol} ↔ ${neg.b.symbol}</span>
+        <span class="mono text-down">${neg.r.toFixed(2)}</span>
+      `;
+      dom.corrStrongestPos.innerHTML = `
+        <span>${pos.a.symbol} ↔ ${pos.b.symbol}</span>
+        <span class="mono text-up">+${pos.r.toFixed(2)}</span>
+      `;
+    }
+
+    // Default selected inspection cell to Gold vs its top inverse hedge
+    if (!state.corrSelectedCell && goldIdx !== -1 && goldRelations.length) {
+      state.corrSelectedCell = { rowId: "XAUUSD", colId: goldRelations[0].pair.id };
+    }
+
+    const updateInspector = () => {
+      if (!state.corrSelectedCell) {
+        dom.corrInspector.textContent = "Click any matrix cell to inspect correlation details.";
+        return;
+      }
+      const ri = pairs.findIndex((p) => p.id === state.corrSelectedCell.rowId);
+      const ci = pairs.findIndex((p) => p.id === state.corrSelectedCell.colId);
+      if (ri === -1 || ci === -1) return;
+      const cell = matrix[ri][ci];
+      const info = classifyCorrelation(cell.r);
+      const rTxt = cell.r === null ? "—" : `${cell.r >= 0 ? "+" : ""}${cell.r.toFixed(3)}`;
+      dom.corrInspector.innerHTML = `
+        <div><strong>${pairs[ri].symbol} ↔ ${pairs[ci].symbol}</strong>: <span class="mono ${cell.r !== null && cell.r < 0 ? "text-down" : "text-up"}">${rTxt}</span> <span class="mono">(${cell.n}d)</span></div>
+        <div style="color: var(--text-secondary); margin-top: 2px;">${info.label} — ${info.desc}</div>
+      `;
+    };
+    updateInspector();
+
+    // Build heatmap table
+    const thead = `
+      <thead>
+        <tr>
+          <th style="text-align:left; padding: 9px 11px;">Daily Return r</th>
+          ${pairs
+            .map(
+              (p) => `<th data-col="${p.id}" class="${p.id === "XAUUSD" ? "gold-hdr" : ""}">${p.symbol}</th>`
+            )
+            .join("")}
+        </tr>
+      </thead>
+    `;
+
+    const tbodyRows = pairs
+      .map((rowPair, i) => {
+        const cells = pairs
+          .map((colPair, j) => {
+            const cell = matrix[i][j];
+            if (i === j) {
+              return `<td><div class="corr-cell diag">1.00</div></td>`;
+            }
+            const isSel =
+              state.corrSelectedCell &&
+              ((state.corrSelectedCell.rowId === rowPair.id && state.corrSelectedCell.colId === colPair.id) ||
+                (state.corrSelectedCell.rowId === colPair.id && state.corrSelectedCell.colId === rowPair.id));
+            const valText = cell.r === null ? "—" : `${cell.r >= 0 ? "+" : ""}${cell.r.toFixed(2)}`;
+            return `
+              <td>
+                <button
+                  type="button"
+                  class="corr-cell ${isSel ? "selected" : ""}"
+                  style="${getHeatmapCellStyle(cell.r)}"
+                  data-row="${rowPair.id}"
+                  data-col="${colPair.id}"
+                  title="${rowPair.symbol} vs ${colPair.symbol}: r = ${valText} (${cell.n} days)"
+                >${valText}</button>
+              </td>
+            `;
+          })
+          .join("");
+
+        return `
+          <tr>
+            <th scope="row" class="row-header ${rowPair.id === "XAUUSD" ? "gold-hdr" : ""}" data-row="${rowPair.id}">
+              ${rowPair.symbol}
+            </th>
+            ${cells}
+          </tr>
+        `;
+      })
+      .join("");
+
+    dom.corrMatrixTable.innerHTML = `${thead}<tbody>${tbodyRows}</tbody>`;
+
+    // Hover & click interactions on heatmap
+    const clearHighlights = () => {
+      dom.corrMatrixTable.querySelectorAll("th.is-hover").forEach((th) => th.classList.remove("is-hover"));
+    };
+
+    dom.corrMatrixTable.querySelectorAll("button.corr-cell").forEach((btn) => {
+      btn.addEventListener("mouseenter", () => {
+        clearHighlights();
+        const rHdr = dom.corrMatrixTable.querySelector(`tbody th[data-row="${btn.dataset.row}"]`);
+        const cHdr = dom.corrMatrixTable.querySelector(`thead th[data-col="${btn.dataset.col}"]`);
+        if (rHdr) rHdr.classList.add("is-hover");
+        if (cHdr) cHdr.classList.add("is-hover");
+      });
+      btn.addEventListener("mouseleave", clearHighlights);
+      btn.addEventListener("click", () => {
+        state.corrSelectedCell = { rowId: btn.dataset.row, colId: btn.dataset.col };
+        renderCorrelationView();
+      });
+    });
+
+    // Gold Hedging Breakdown List
+    if (!goldRelations.length) {
+      dom.goldHedgeList.innerHTML = `<div style="color: var(--text-muted); font-size: 0.85rem;">Gold (XAU/USD) daily series unavailable for correlation breakdown.</div>`;
+    } else {
+      dom.goldHedgeList.innerHTML = goldRelations
+        .map((item) => {
+          const info = classifyCorrelation(item.r);
+          const pct = Math.min(50, Math.abs(item.r) * 50);
+          const fillStyle =
+            item.r < 0
+              ? `right: 50%; width: ${pct.toFixed(1)}%; background: #ef4444;`
+              : `left: 50%; width: ${pct.toFixed(1)}%; background: #10b981;`;
+          const rStr = `${item.r >= 0 ? "+" : ""}${item.r.toFixed(2)}`;
+          return `
+            <div class="gold-hedge-row">
+              <div class="gold-pair-label">
+                <span>${item.pair.symbol}</span>
+              </div>
+              <div class="corr-meter" title="Correlation ${rStr} over ${item.n} overlapping trading days">
+                <div class="corr-meter-center"></div>
+                <div class="corr-meter-fill" style="${fillStyle}"></div>
+              </div>
+              <div class="mono ${item.r < 0 ? "text-down" : "text-up"}" style="text-align:right; font-weight:700;">${rStr}</div>
+              <span class="role-badge ${info.badge}">${info.label}</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  function switchView(view) {
+    state.activeView = view === "correlation" ? "correlation" : "charts";
+    dom.submenuTabs.querySelectorAll(".submenu-tab").forEach((tab) => {
+      const isAct = tab.dataset.view === state.activeView;
+      tab.classList.toggle("active", isAct);
+      tab.setAttribute("aria-selected", String(isAct));
+    });
+
+    const isCorr = state.activeView === "correlation";
+    dom.chartsView.classList.toggle("hidden", isCorr);
+    dom.correlationView.classList.toggle("hidden", !isCorr);
+
+    if (window.location.hash !== `#${state.activeView}`) {
+      history.replaceState(null, "", `#${state.activeView}`);
+    }
+
+    if (isCorr) {
+      renderCorrelationView();
+    } else {
+      renderDashboard();
+    }
+  }
+
+  // ==================== MODAL ====================
 
   function destroyModalChart() {
     if (state.modalResizeObserver) {
@@ -585,11 +941,12 @@
       b.classList.toggle("active", b.dataset.mode === setting.mode);
     });
 
+    const rngText = pair.base === "XAU" ? formatRangeValue(pair, stats) : `${stats.pipsRange !== null ? stats.pipsRange.toFixed(1) : "—"} pips`;
     dom.modalFooterStats.innerHTML = `
       <span>Open: ${formatPrice(stats.open, pair.decimals)}</span>
       <span>High: ${formatPrice(stats.high, pair.decimals)}</span>
       <span>Low: ${formatPrice(stats.low, pair.decimals)}</span>
-      <span>Range: ${stats.pipsRange !== null ? `${stats.pipsRange.toFixed(1)} pips` : "—"}</span>
+      <span>Range: ${rngText}</span>
       <span>Points: ${stats.bars.length}</span>
     `;
 
@@ -600,8 +957,8 @@
       return;
     }
 
-    const inst = createChartInstance(dom.modalChartContainer, pair, setting.tf, setting.mode, (bar, isIntraday) => {
-      updateOhlcReadout(dom.modalOhlcReadout, bar, pair.decimals, isIntraday);
+    const inst = createChartInstance(dom.modalChartContainer, pair, setting.tf, setting.mode, (bar) => {
+      updateOhlcReadout(dom.modalOhlcReadout, bar, pair.decimals);
     });
     state.modalChart = inst.chart;
     state.modalSeries = inst.series;
@@ -621,6 +978,8 @@
     dom.chartModal.classList.add("hidden");
     document.body.style.overflow = "";
   }
+
+  // ==================== DATA LOADING ====================
 
   function updateStatusBanner(payload) {
     const warnings = payload.warnings || [];
@@ -642,25 +1001,33 @@
       })}`;
     }
 
+    const pairs = payload.pairs || [];
+    dom.submenuPairsPill.textContent = `${pairs.length} Pairs • 1D–2Y`;
+
+    const sample2y = pairs[0]?.timeframes?.["2Y"] || [];
+    if (sample2y.length) {
+      dom.submenuDatasetRange.textContent = `Dataset: ${sample2y[0].time} → ${sample2y[sample2y.length - 1].time} (2Y)`;
+    }
+
     const badge = dom.feedStatusBadge;
     badge.classList.toggle("warn", state.dataMode === "snapshot" || warnings.length > 0);
     if (state.dataMode === "live-api") {
       dom.feedStatusText.textContent = "Live Feed • Yahoo Finance";
-      dom.footerSource.textContent = "Yahoo Finance Live (5m / 1h / 1d OHLC)";
+      dom.footerSource.textContent = "Yahoo Finance Live (5m / 1h / 2Y Daily OHLC)";
     } else if (state.dataMode === "frankfurter-static") {
       dom.feedStatusText.textContent = "Online • Snapshot + ECB Live";
       dom.footerSource.textContent = "Snapshot + Frankfurter ECB Live Daily Rates";
     } else {
       dom.feedStatusText.textContent = "Saved Snapshot";
-      dom.footerSource.textContent = "Pre-fetched Yahoo Finance Snapshot";
+      dom.footerSource.textContent = "Pre-fetched Yahoo Finance 2Y Snapshot";
     }
   }
 
-  // Static-host fallback: patch daily & spot values from Frankfurter CORS API when /api/forex is absent
+  // Static-host fallback: patch daily & spot values for fiat pairs from Frankfurter CORS API
   async function enrichFromFrankfurter(payload) {
     try {
       const end = new Date();
-      const start = new Date(end.getTime() - 370 * 86400 * 1000);
+      const start = new Date(end.getTime() - 45 * 86400 * 1000);
       const startStr = start.toISOString().slice(0, 10);
       const endStr = end.toISOString().slice(0, 10);
       const resp = await fetch(`https://api.frankfurter.dev/v1/${startStr}..${endStr}?base=EUR&symbols=USD,JPY,GBP,CHF,AUD,CAD,NZD`);
@@ -673,17 +1040,17 @@
       const latestRates = { EUR: 1, ...data.rates[latestDate] };
 
       for (const pair of payload.pairs) {
+        if (pair.base === "XAU") continue;
         const bRate = latestRates[pair.base];
         const qRate = latestRates[pair.quote];
         if (bRate && qRate) {
           const spot = Number((qRate / bRate).toFixed(pair.decimals + 1));
-          // Only patch spot if ECB date is newer than snapshot's latest 1Y bar
-          const bars1y = pair.timeframes["1Y"] || [];
-          const snapLastDate = bars1y.length ? String(bars1y[bars1y.length - 1].time) : "";
+          const bars2y = pair.timeframes["2Y"] || [];
+          const snapLastDate = bars2y.length ? String(bars2y[bars2y.length - 1].time) : "";
           if (latestDate > snapLastDate) {
             pair.price = spot;
             pair.source = "Snapshot + ECB Live";
-            for (const tf of ["1M", "6M", "1Y"]) {
+            for (const tf of ["1M", "6M", "1Y", "2Y"]) {
               const arr = pair.timeframes[tf];
               if (arr && arr.length) {
                 arr.push({ time: latestDate, open: spot, high: spot, low: spot, close: spot });
@@ -720,11 +1087,11 @@
                   state.payload = payload;
                   state.dataMode = payload.servedFromSnapshot ? "snapshot" : "live-api";
                   updateStatusBanner(payload);
-                  renderDashboard();
+                  if (state.activeView === "correlation") renderCorrelationView();
+                  else renderDashboard();
                   if (state.modalPairId) renderModalChart();
                   return;
                 }
-                // Static host rewrite (/api/forex -> /data/forex_data.json): fall through to Frankfurter enrichment
                 staticFallbackPayload = payload;
               }
             }
@@ -734,7 +1101,6 @@
         }
       }
 
-      // Fallback: static snapshot loaded via data/forex_data.js (works on file:// and static hosts)
       let payload = staticFallbackPayload || (window.__FOREX_SNAPSHOT__ ? structuredClone(window.__FOREX_SNAPSHOT__) : null);
       if (!payload && isHttp) {
         const resp = await fetch("data/forex_data.json", { cache: "no-store" });
@@ -753,7 +1119,8 @@
 
       state.payload = payload;
       updateStatusBanner(payload);
-      renderDashboard();
+      if (state.activeView === "correlation") renderCorrelationView();
+      else renderDashboard();
       if (state.modalPairId) renderModalChart();
     } catch (err) {
       dom.warningText.textContent = `Unable to load forex data: ${err.message}`;
@@ -769,6 +1136,22 @@
   function bindEvents() {
     dom.refreshBtn.addEventListener("click", () => loadForexData(true));
     dom.warningCloseBtn.addEventListener("click", () => dom.warningBanner.classList.add("hidden"));
+
+    dom.submenuTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".submenu-tab");
+      if (!btn) return;
+      switchView(btn.dataset.view);
+    });
+
+    dom.corrWindowControls.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      state.corrWindowDays = Number(btn.dataset.days);
+      dom.corrWindowControls.querySelectorAll(".seg-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.days) === state.corrWindowDays);
+      });
+      renderCorrelationView();
+    });
 
     dom.globalTfControls.addEventListener("click", (e) => {
       const btn = e.target.closest(".seg-btn");
@@ -831,7 +1214,6 @@
       const cur = getCardSetting(state.modalPairId);
       cur.tf = btn.dataset.tf;
       renderModalChart();
-      // Also sync underlying card
       const cardEl = document.querySelector(`.pair-card[data-pair-id="${state.modalPairId}"]`);
       if (cardEl) {
         const cardBtn = cardEl.querySelector(`.tf-btn[data-tf="${cur.tf}"]`);
@@ -857,6 +1239,15 @@
     updateMarketSessions();
     setInterval(updateMarketSessions, 30000);
     bindEvents();
+    if (state.activeView === "correlation") {
+      dom.submenuTabs.querySelectorAll(".submenu-tab").forEach((tab) => {
+        const isAct = tab.dataset.view === "correlation";
+        tab.classList.toggle("active", isAct);
+        tab.setAttribute("aria-selected", String(isAct));
+      });
+      dom.chartsView.classList.add("hidden");
+      dom.correlationView.classList.remove("hidden");
+    }
     loadForexData(false);
   }
 

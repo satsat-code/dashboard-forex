@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Fetch and normalize the newest forex market data for major currency pairs
-across 1D, 1W, 1M, 6M, and 1Y timeframes.
+Fetch and normalize the newest forex & safe-haven gold market data across
+1D, 1W, 1M, 6M, 1Y, and 2Y (from 2025/late-2024) timeframes.
 
-Primary source: Yahoo Finance chart API (intraday + daily OHLC).
-Fallback source: Frankfurter ECB API (daily close rates + latest spot).
+Primary source: Yahoo Finance chart API (intraday + 2Y daily OHLC).
+Fallback source: Frankfurter ECB API (daily close rates for fiat FX pairs).
 """
 
 from __future__ import annotations
@@ -12,9 +12,7 @@ from __future__ import annotations
 import concurrent.futures
 import datetime
 import json
-import os
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -130,6 +128,17 @@ PAIRS = [
         "decimals": 3,
         "yahoo": "GBPJPY=X",
     },
+    {
+        "id": "XAUUSD",
+        "symbol": "XAU/USD",
+        "base": "XAU",
+        "quote": "USD",
+        "name": "Gold / US Dollar (Safe Haven)",
+        "nickname": "Gold • GC=F",
+        "category": "haven",
+        "decimals": 2,
+        "yahoo": "GC=F",
+    },
 ]
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
@@ -137,10 +146,19 @@ ROOT_DIR = Path(__file__).resolve().parent
 DATA_DIR = ROOT_DIR / "data"
 
 
-def _http_get_json(url: str, timeout: int = 12) -> dict[str, Any]:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+def _http_get_json(url: str, timeout: int = 12, retries: int = 2) -> dict[str, Any]:
+    last_exc: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(0.4 * (attempt + 1))
+    assert last_exc is not None
+    raise last_exc
 
 
 def _round_price(val: float, decimals: int) -> float:
@@ -178,7 +196,7 @@ def _parse_yahoo_series(
         l_r = _round_price(min(l, o_r, c_r), decimals)
 
         if daily_dates:
-            # Shift by +4h so London 23:00 UTC BST bars map to their true trading date.
+            # Shift by +4h so London 23:00 UTC BST bars and NY 05:00 UTC bars align to the same trading date.
             dt = datetime.datetime.fromtimestamp(int(ts) + 4 * 3600, datetime.timezone.utc)
             key: Any = dt.strftime("%Y-%m-%d")
         else:
@@ -198,13 +216,16 @@ def _parse_yahoo_series(
 
 def _fetch_yahoo_chart(symbol: str, rng: str, interval: str) -> dict[str, Any]:
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={rng}&interval={interval}"
-    return _http_get_json(url, timeout=12)
+    return _http_get_json(url, timeout=14)
 
 
 def _fetch_frankfurter_fallback(pair: dict[str, Any]) -> dict[str, Any] | None:
-    """Fallback daily close history for 1M/6M/1Y via Frankfurter ECB API."""
+    """Fallback 2Y daily close history via Frankfurter ECB API (fiat FX pairs only)."""
+    if pair["base"] == "XAU":
+        return None
+
     end_dt = datetime.date.today()
-    start_dt = end_dt - datetime.timedelta(days=370)
+    start_dt = end_dt - datetime.timedelta(days=735)
     base = pair["base"]
     quote = pair["quote"]
     url = f"https://api.frankfurter.dev/v1/{start_dt.isoformat()}..{end_dt.isoformat()}?base={base}&symbols={quote}"
@@ -228,16 +249,13 @@ def _fetch_frankfurter_fallback(pair: dict[str, Any]) -> dict[str, Any] | None:
         if not candles:
             return None
 
-        today_str = end_dt.isoformat()
-        m1_cut = (end_dt - datetime.timedelta(days=31)).isoformat()
-        m6_cut = (end_dt - datetime.timedelta(days=183)).isoformat()
-        w1_cut = (end_dt - datetime.timedelta(days=7)).isoformat()
         return {
             "1D": candles[-2:],
-            "1W": [c for c in candles if c["time"] >= w1_cut],
-            "1M": [c for c in candles if c["time"] >= m1_cut],
-            "6M": [c for c in candles if c["time"] >= m6_cut],
-            "1Y": candles,
+            "1W": _slice_daily(candles, 7),
+            "1M": _slice_daily(candles, 31),
+            "6M": _slice_daily(candles, 184),
+            "1Y": _slice_daily(candles, 366),
+            "2Y": candles,
             "price": candles[-1]["close"],
             "marketTime": int(time.time()),
             "source": "Frankfurter (ECB Daily)",
@@ -247,12 +265,12 @@ def _fetch_frankfurter_fallback(pair: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
 
-def _slice_daily(candles_1y: list[dict[str, Any]], days: int) -> list[dict[str, Any]]:
-    if not candles_1y:
+def _slice_daily(candles_full: list[dict[str, Any]], days: int) -> list[dict[str, Any]]:
+    if not candles_full:
         return []
-    last_date = datetime.date.fromisoformat(candles_1y[-1]["time"])
+    last_date = datetime.date.fromisoformat(candles_full[-1]["time"])
     cutoff = (last_date - datetime.timedelta(days=days)).isoformat()
-    return [c for c in candles_1y if c["time"] >= cutoff]
+    return [c for c in candles_full if c["time"] >= cutoff]
 
 
 def fetch_pair_data(pair: dict[str, Any]) -> dict[str, Any]:
@@ -264,17 +282,17 @@ def fetch_pair_data(pair: dict[str, Any]) -> dict[str, Any]:
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             f_1d = pool.submit(_fetch_yahoo_chart, sym, "1d", "5m")
             f_1w = pool.submit(_fetch_yahoo_chart, sym, "5d", "1h")
-            f_1y = pool.submit(_fetch_yahoo_chart, sym, "1y", "1d")
+            f_2y = pool.submit(_fetch_yahoo_chart, sym, "2y", "1d")
 
             raw_1d = f_1d.result()
             raw_1w = f_1w.result()
-            raw_1y = f_1y.result()
+            raw_2y = f_2y.result()
 
         candles_1d, meta_1d = _parse_yahoo_series(raw_1d, decimals, daily_dates=False)
         candles_1w, _ = _parse_yahoo_series(raw_1w, decimals, daily_dates=False)
-        candles_1y, meta_1y = _parse_yahoo_series(raw_1y, decimals, daily_dates=True)
+        candles_2y, meta_2y = _parse_yahoo_series(raw_2y, decimals, daily_dates=True)
 
-        # If today's 1D session has very few bars (e.g. market open/weekend), fallback to 2d/5m last 24h
+        # If today's 1D session has very few bars (e.g. weekend/market closed), fallback to 2d/5m last 24h
         if len(candles_1d) < 8:
             try:
                 raw_2d = _fetch_yahoo_chart(sym, "2d", "5m")
@@ -285,24 +303,26 @@ def fetch_pair_data(pair: dict[str, Any]) -> dict[str, Any]:
             except Exception:
                 pass
 
-        candles_1m = _slice_daily(candles_1y, 31)
-        candles_6m = _slice_daily(candles_1y, 184)
+        candles_1m = _slice_daily(candles_2y, 31)
+        candles_6m = _slice_daily(candles_2y, 184)
+        candles_1y = _slice_daily(candles_2y, 366)
 
-        price = meta_1d.get("regularMarketPrice") or meta_1y.get("regularMarketPrice")
+        price = meta_1d.get("regularMarketPrice") or meta_2y.get("regularMarketPrice")
         if price is None and candles_1d:
             price = candles_1d[-1]["close"]
-        elif price is None and candles_1y:
-            price = candles_1y[-1]["close"]
+        elif price is None and candles_2y:
+            price = candles_2y[-1]["close"]
 
-        market_time = meta_1d.get("regularMarketTime") or meta_1y.get("regularMarketTime") or int(time.time())
+        market_time = meta_1d.get("regularMarketTime") or meta_2y.get("regularMarketTime") or int(time.time())
         prev_close = meta_1d.get("chartPreviousClose")
+        source_label = "Yahoo Finance (GC=F Gold)" if pair["yahoo"] == "GC=F" else "Yahoo Finance"
 
         return {
             **{k: pair[k] for k in ("id", "symbol", "base", "quote", "name", "nickname", "category", "decimals")},
             "price": _round_price(price, decimals) if price is not None else None,
             "previousClose": _round_price(prev_close, decimals) if prev_close is not None else None,
             "marketTime": int(market_time),
-            "source": "Yahoo Finance",
+            "source": source_label,
             "warnings": warnings,
             "timeframes": {
                 "1D": candles_1d,
@@ -310,6 +330,7 @@ def fetch_pair_data(pair: dict[str, Any]) -> dict[str, Any]:
                 "1M": candles_1m,
                 "6M": candles_6m,
                 "1Y": candles_1y,
+                "2Y": candles_2y,
             },
         }
     except Exception as exc:
@@ -328,6 +349,7 @@ def fetch_pair_data(pair: dict[str, Any]) -> dict[str, Any]:
                     "1M": fallback["1M"],
                     "6M": fallback["6M"],
                     "1Y": fallback["1Y"],
+                    "2Y": fallback["2Y"],
                 },
             }
         return {
@@ -337,7 +359,7 @@ def fetch_pair_data(pair: dict[str, Any]) -> dict[str, Any]:
             "marketTime": int(time.time()),
             "source": "Unavailable",
             "warnings": [f"Failed to gather live data for {pair['symbol']}: {exc}"],
-            "timeframes": {"1D": [], "1W": [], "1M": [], "6M": [], "1Y": []},
+            "timeframes": {"1D": [], "1W": [], "1M": [], "6M": [], "1Y": [], "2Y": []},
         }
 
 
@@ -361,7 +383,7 @@ def fetch_all_pairs() -> dict[str, Any]:
         "generatedAt": now_utc.isoformat(),
         "generatedAtUnix": int(now_utc.timestamp()),
         "fetchDurationSec": round(time.time() - started, 2),
-        "primarySource": "Yahoo Finance (Intraday 5m/1h & Daily OHLC)",
+        "primarySource": "Yahoo Finance (Intraday 5m/1h & 2Y Daily OHLC)",
         "fallbackSource": "Frankfurter ECB Reference Rates",
         "warnings": all_warnings,
         "pairs": results,
@@ -383,15 +405,17 @@ def main() -> None:
     payload = fetch_all_pairs()
     json_path, js_path = save_snapshot(payload)
     print(f"Fetched {len(payload['pairs'])} pairs in {payload['fetchDurationSec']}s")
-    print(f"Saved JSON -> {json_path}")
-    print(f"Saved JS   -> {js_path}")
+    print(f"Saved JSON -> {json_path} ({json_path.stat().st_size:,} bytes)")
+    print(f"Saved JS   -> {js_path} ({js_path.stat().st_size:,} bytes)")
     if payload["warnings"]:
         print("Warnings:")
         for w in payload["warnings"]:
             print(" -", w)
     for p in payload["pairs"]:
         counts = {tf: len(bars) for tf, bars in p["timeframes"].items()}
-        print(f"  {p['symbol']:8s} | price={p['price']} | src={p['source']} | bars={counts}")
+        first_2y = p["timeframes"]["2Y"][0]["time"] if p["timeframes"]["2Y"] else None
+        last_2y = p["timeframes"]["2Y"][-1]["time"] if p["timeframes"]["2Y"] else None
+        print(f"  {p['symbol']:8s} | price={p['price']} | 2Y={first_2y}..{last_2y} | bars={counts}")
 
 
 if __name__ == "__main__":

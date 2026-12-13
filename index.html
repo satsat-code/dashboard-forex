@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FXPulse — Major Forex Currency Pairs Terminal</title>
+  <title>FXPulse — Major Forex &amp; Gold Safe-Haven Terminal</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='8' fill='%2310B981'/%3E%3Cpath d='M6 18.5L11 13.5L15 16L22 8.5' stroke='%2306121C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -37,7 +37,7 @@
               <span id="feedStatusText">Initializing...</span>
             </span>
           </div>
-          <p class="brand-subtitle">All Major Forex Currency Pairs • Single-Page Multi-Timeframe Terminal</p>
+          <p class="brand-subtitle">Major Forex Pairs &amp; Gold Safe-Haven • 2-Year Multi-Timeframe Terminal</p>
         </div>
       </div>
 
@@ -54,6 +54,32 @@
         </div>
       </div>
     </div>
+
+    <!-- Primary Submenu Navigation -->
+    <nav class="submenu-bar" aria-label="Dashboard views">
+      <div class="submenu-inner">
+        <div class="submenu-tabs" id="submenuTabs" role="tablist">
+          <button type="button" class="submenu-tab active" role="tab" aria-selected="true" data-view="charts">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M3 16h14M5 13V9m5 4V5m5 8v-6" stroke-linecap="round"/>
+            </svg>
+            <span>Live Charts</span>
+            <span class="submenu-pill" id="submenuPairsPill">11 Pairs • 1D–2Y</span>
+          </button>
+          <button type="button" class="submenu-tab" role="tab" aria-selected="false" data-view="correlation">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="6" height="6" rx="1"/>
+              <rect x="11" y="3" width="6" height="6" rx="1"/>
+              <rect x="3" y="11" width="6" height="6" rx="1"/>
+              <rect x="11" y="11" width="6" height="6" rx="1"/>
+            </svg>
+            <span>Daily Correlation Matrix</span>
+            <span class="submenu-pill gold-pill">Gold &amp; FX Hedging</span>
+          </button>
+        </div>
+        <div class="submenu-meta" id="submenuDatasetRange">Dataset: 2024–2026 (2Y)</div>
+      </div>
+    </nav>
   </header>
 
   <main class="container">
@@ -67,101 +93,191 @@
       <button class="warning-close" id="warningCloseBtn" type="button" aria-label="Dismiss notice">&times;</button>
     </section>
 
-    <!-- Global Controls -->
-    <section class="toolbar" aria-label="Dashboard controls">
-      <div class="toolbar-group">
-        <span class="toolbar-label">Global Timeframe</span>
-        <div class="segmented" id="globalTfControls" role="group" aria-label="Global timeframe">
-          <button type="button" class="seg-btn active" data-tf="1D">1D <span class="tf-sub">Daily</span></button>
-          <button type="button" class="seg-btn" data-tf="1W">1W <span class="tf-sub">Weekly</span></button>
-          <button type="button" class="seg-btn" data-tf="1M">1M <span class="tf-sub">1 Month</span></button>
-          <button type="button" class="seg-btn" data-tf="6M">6M <span class="tf-sub">6 Month</span></button>
-          <button type="button" class="seg-btn" data-tf="1Y">1Y <span class="tf-sub">1 Year</span></button>
+    <!-- VIEW 1: LIVE CHARTS -->
+    <div id="chartsView">
+      <!-- Global Controls -->
+      <section class="toolbar" aria-label="Dashboard controls">
+        <div class="toolbar-group">
+          <span class="toolbar-label">Global Timeframe</span>
+          <div class="segmented" id="globalTfControls" role="group" aria-label="Global timeframe">
+            <button type="button" class="seg-btn active" data-tf="1D">1D <span class="tf-sub">Daily</span></button>
+            <button type="button" class="seg-btn" data-tf="1W">1W <span class="tf-sub">Weekly</span></button>
+            <button type="button" class="seg-btn" data-tf="1M">1M <span class="tf-sub">1 Month</span></button>
+            <button type="button" class="seg-btn" data-tf="6M">6M <span class="tf-sub">6 Month</span></button>
+            <button type="button" class="seg-btn" data-tf="1Y">1Y <span class="tf-sub">1 Year</span></button>
+            <button type="button" class="seg-btn" data-tf="2Y">2Y <span class="tf-sub">2 Year</span></button>
+          </div>
         </div>
-      </div>
 
-      <div class="toolbar-group">
-        <span class="toolbar-label">Chart Style</span>
-        <div class="segmented" id="globalModeControls" role="group" aria-label="Global chart style">
-          <button type="button" class="seg-btn active" data-mode="candlestick">Candles</button>
-          <button type="button" class="seg-btn" data-mode="area">Area Line</button>
+        <div class="toolbar-group">
+          <span class="toolbar-label">Chart Style</span>
+          <div class="segmented" id="globalModeControls" role="group" aria-label="Global chart style">
+            <button type="button" class="seg-btn active" data-mode="candlestick">Candles</button>
+            <button type="button" class="seg-btn" data-mode="area">Area Line</button>
+          </div>
         </div>
-      </div>
 
-      <div class="toolbar-group">
-        <span class="toolbar-label">Pair Group</span>
-        <div class="segmented" id="categoryControls" role="group" aria-label="Pair category filter">
-          <button type="button" class="seg-btn active" data-cat="all">All (10)</button>
-          <button type="button" class="seg-btn" data-cat="major">USD Majors (7)</button>
-          <button type="button" class="seg-btn" data-cat="cross">Major Crosses (3)</button>
+        <div class="toolbar-group">
+          <span class="toolbar-label">Pair Group</span>
+          <div class="segmented" id="categoryControls" role="group" aria-label="Pair category filter">
+            <button type="button" class="seg-btn active" data-cat="all">All (11)</button>
+            <button type="button" class="seg-btn" data-cat="major">USD Majors (7)</button>
+            <button type="button" class="seg-btn" data-cat="cross">Crosses (3)</button>
+            <button type="button" class="seg-btn" data-cat="haven">Safe Haven (1)</button>
+          </div>
         </div>
-      </div>
 
-      <div class="search-box">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <circle cx="8.5" cy="8.5" r="5.5"/>
-          <path d="M13 13l4 4" stroke-linecap="round"/>
-        </svg>
-        <input type="search" id="pairSearchInput" placeholder="Filter pair (EUR, JPY, Cable...)" autocomplete="off" />
-      </div>
-    </section>
-
-    <!-- Market Pulse Overview Strip -->
-    <section class="pulse-ribbon" id="pulseRibbon" aria-label="Market summary">
-      <div class="pulse-card">
-        <span class="pulse-label">Strongest (<span class="active-tf-label">1D</span>)</span>
-        <div class="pulse-value-row" id="pulseStrongest">—</div>
-      </div>
-      <div class="pulse-card">
-        <span class="pulse-label">Weakest (<span class="active-tf-label">1D</span>)</span>
-        <div class="pulse-value-row" id="pulseWeakest">—</div>
-      </div>
-      <div class="pulse-card">
-        <span class="pulse-label">USD Basket Bias (<span class="active-tf-label">1D</span>)</span>
-        <div class="pulse-value-row" id="pulseUsdBias">—</div>
-      </div>
-      <div class="pulse-card">
-        <span class="pulse-label">Data Source &amp; Coverage</span>
-        <div class="pulse-value-row" id="pulseCoverage">—</div>
-      </div>
-    </section>
-
-    <!-- Charts Grid -->
-    <section id="majorsSection" class="pairs-section">
-      <div class="section-header">
-        <div>
-          <h2>G10 Major Currency Pairs</h2>
-          <p>The seven most actively traded USD currency pairs in global forex markets</p>
+        <div class="search-box">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5"/>
+            <path d="M13 13l4 4" stroke-linecap="round"/>
+          </svg>
+          <input type="search" id="pairSearchInput" placeholder="Filter pair (EUR, XAU, Gold...)" autocomplete="off" />
         </div>
-        <span class="section-count" id="majorsCount">7 pairs</span>
-      </div>
-      <div class="charts-grid" id="majorsGrid"></div>
-    </section>
+      </section>
 
-    <section id="crossesSection" class="pairs-section">
-      <div class="section-header">
-        <div>
-          <h2>Major Cross Currency Pairs</h2>
-          <p>High-liquidity non-USD cross pairs commonly traded alongside the G10 majors</p>
+      <!-- Market Pulse Overview Strip -->
+      <section class="pulse-ribbon" id="pulseRibbon" aria-label="Market summary">
+        <div class="pulse-card">
+          <span class="pulse-label">Strongest (<span class="active-tf-label">1D</span>)</span>
+          <div class="pulse-value-row" id="pulseStrongest">—</div>
         </div>
-        <span class="section-count" id="crossesCount">3 pairs</span>
-      </div>
-      <div class="charts-grid" id="crossesGrid"></div>
-    </section>
+        <div class="pulse-card">
+          <span class="pulse-label">Weakest (<span class="active-tf-label">1D</span>)</span>
+          <div class="pulse-value-row" id="pulseWeakest">—</div>
+        </div>
+        <div class="pulse-card">
+          <span class="pulse-label">USD Basket Bias (<span class="active-tf-label">1D</span>)</span>
+          <div class="pulse-value-row" id="pulseUsdBias">—</div>
+        </div>
+        <div class="pulse-card">
+          <span class="pulse-label">Data Source &amp; Coverage</span>
+          <div class="pulse-value-row" id="pulseCoverage">—</div>
+        </div>
+      </section>
 
-    <div class="empty-state hidden" id="emptyState">
-      No currency pairs match your current filter. <button type="button" id="resetFilterBtn">Reset filters</button>
+      <!-- Charts Grid Sections -->
+      <section id="majorsSection" class="pairs-section">
+        <div class="section-header">
+          <div>
+            <h2>G10 Major Currency Pairs</h2>
+            <p>The seven most actively traded USD currency pairs in global forex markets</p>
+          </div>
+          <span class="section-count" id="majorsCount">7 pairs</span>
+        </div>
+        <div class="charts-grid" id="majorsGrid"></div>
+      </section>
+
+      <section id="crossesSection" class="pairs-section">
+        <div class="section-header">
+          <div>
+            <h2>Major Cross Currency Pairs</h2>
+            <p>High-liquidity non-USD cross pairs commonly traded alongside the G10 majors</p>
+          </div>
+          <span class="section-count" id="crossesCount">3 pairs</span>
+        </div>
+        <div class="charts-grid" id="crossesGrid"></div>
+      </section>
+
+      <section id="havenSection" class="pairs-section">
+        <div class="section-header">
+          <div>
+            <h2>Safe-Haven Benchmark (Gold)</h2>
+            <p>Spot/Futures Gold (XAU/USD via GC=F) for USD macro and portfolio hedging perspective</p>
+          </div>
+          <span class="section-count gold-count" id="havenCount">1 pair</span>
+        </div>
+        <div class="charts-grid" id="havenGrid"></div>
+      </section>
+
+      <div class="empty-state hidden" id="emptyState">
+        No currency pairs match your current filter. <button type="button" id="resetFilterBtn">Reset filters</button>
+      </div>
     </div>
+
+    <!-- VIEW 2: DAILY CORRELATION MATRIX SUBMENU -->
+    <section id="correlationView" class="correlation-view hidden" aria-label="Daily correlation matrix">
+      <div class="corr-toolbar">
+        <div>
+          <h2 class="corr-title">Daily Pair-to-Pair Correlation Matrix</h2>
+          <p class="corr-subtitle">
+            Pearson correlation (<span class="mono">r</span>) computed on daily percentage returns across aligned trading dates — inspect natural hedges and safe-haven Gold (<span class="mono">XAU/USD</span>) behavior.
+          </p>
+        </div>
+
+        <div class="corr-controls">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Lookback Window (Daily Returns)</span>
+            <div class="segmented" id="corrWindowControls" role="group" aria-label="Correlation lookback window">
+              <button type="button" class="seg-btn" data-days="30">30D</button>
+              <button type="button" class="seg-btn" data-days="90">90D</button>
+              <button type="button" class="seg-btn" data-days="180">6M</button>
+              <button type="button" class="seg-btn" data-days="365">1Y</button>
+              <button type="button" class="seg-btn active" data-days="730">2Y (Full)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hedging & Correlation Summary Cards -->
+      <div class="pulse-ribbon corr-insights" id="corrInsights">
+        <div class="pulse-card gold-accent-card">
+          <span class="pulse-label">Top Gold (XAU/USD) Inverse Hedge</span>
+          <div class="pulse-value-row" id="corrGoldHedge">—</div>
+        </div>
+        <div class="pulse-card">
+          <span class="pulse-label">Strongest Negative Pair (Hedge)</span>
+          <div class="pulse-value-row" id="corrStrongestNeg">—</div>
+        </div>
+        <div class="pulse-card">
+          <span class="pulse-label">Strongest Positive Co-Movement</span>
+          <div class="pulse-value-row" id="corrStrongestPos">—</div>
+        </div>
+        <div class="pulse-card inspector-card">
+          <span class="pulse-label">Selected Pair Inspection (Click Any Cell)</span>
+          <div class="inspector-readout" id="corrInspector">—</div>
+        </div>
+      </div>
+
+      <!-- Heatmap Card -->
+      <div class="corr-panel">
+        <div class="corr-panel-header">
+          <div class="corr-legend">
+            <span>-1.00 Strong Inverse / Hedge</span>
+            <div class="legend-bar" aria-hidden="true"></div>
+            <span>0.00 Uncorrelated</span>
+            <div class="legend-bar pos" aria-hidden="true"></div>
+            <span>+1.00 Strong Positive</span>
+          </div>
+          <span class="corr-sample-badge mono" id="corrSampleMeta">Window: 2Y • —</span>
+        </div>
+
+        <div class="matrix-scroll">
+          <table class="corr-table" id="corrMatrixTable"></table>
+        </div>
+      </div>
+
+      <!-- Gold Safe-Haven Hedging Breakdown -->
+      <div class="corr-panel">
+        <div class="corr-panel-header">
+          <div>
+            <h3 class="gold-panel-title">XAU/USD Safe-Haven Hedging Breakdown</h3>
+            <p class="corr-panel-sub">All major forex pairs ranked by daily return correlation against Gold (XAU/USD) for the selected window</p>
+          </div>
+        </div>
+        <div class="gold-hedge-list" id="goldHedgeList"></div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
     <div class="container footer-inner">
       <p>
         <strong>FXPulse</strong> • Quotes are indicative market data from
-        <span id="footerSource">Yahoo Finance (5m / 1h / 1d OHLC)</span> with Frankfurter ECB fallback.
+        <span id="footerSource">Yahoo Finance (5m / 1h / 2Y Daily OHLC)</span> with Frankfurter ECB fallback.
         Not financial advice.
       </p>
-      <p class="footer-note">Hover any chart for exact OHLC values • Click ⤢ to inspect full-size</p>
+      <p class="footer-note">Hover any chart for exact OHLC • Switch tabs above for Daily Correlation Matrix</p>
     </div>
   </footer>
 
@@ -190,6 +306,7 @@
           <button type="button" class="tf-btn" data-tf="1M">1M</button>
           <button type="button" class="tf-btn" data-tf="6M">6M</button>
           <button type="button" class="tf-btn" data-tf="1Y">1Y</button>
+          <button type="button" class="tf-btn" data-tf="2Y">2Y</button>
         </div>
         <div class="mode-tabs" id="modalModeTabs">
           <button type="button" class="mode-btn" data-mode="candlestick">Candles</button>

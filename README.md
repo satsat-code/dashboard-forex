@@ -1,10 +1,11 @@
-# FXPulse — Major Forex Currency Pairs Dashboard
+# FXPulse — Major Forex & Gold Safe-Haven Dashboard
 
-A single-page web application displaying interactive OHLC candlestick and area charts for all major forex currency pairs across **1D (Daily)**, **1W (Weekly)**, **1M (1 Month)**, **6M (6 Month)**, and **1Y (1 Year)** timeframes.
+A single-page web application displaying interactive OHLC candlestick and area charts across **1D (Daily)**, **1W (Weekly)**, **1M (1 Month)**, **6M (6 Month)**, **1Y (1 Year)**, and **2Y (2 Year)** timeframes, plus a **Daily Correlation Matrix** submenu for evaluating cross-pair hedging and Gold (`XAU/USD`) safe-haven relationships.
 
-## Currency Pairs Included
+## Currency Pairs & Safe Haven Included
 - **G10 USD Majors (7):** `EUR/USD`, `USD/JPY`, `GBP/USD`, `USD/CHF`, `AUD/USD`, `USD/CAD`, `NZD/USD`
 - **Major Crosses (3):** `EUR/GBP`, `EUR/JPY`, `GBP/JPY`
+- **Safe-Haven Benchmark (1):** `XAU/USD` (Gold via `GC=F`)
 
 ## Run Locally (Live Intraday + Historical Data)
 Requires Python 3.10+ (standard library only, no third-party pip packages needed):
